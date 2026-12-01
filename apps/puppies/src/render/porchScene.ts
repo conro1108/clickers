@@ -7,7 +7,7 @@
  */
 
 import type { PackZone } from "./pack.js";
-import { LongScene, fillDisc, type Spot } from "./longScene.js";
+import { LongScene, type Spot } from "./longScene.js";
 import { SCENE_W, clamp, mix, rgba } from "./millScene.js";
 
 type PorchId = "crumb" | "guest" | "grace" | "feast" | "house" | "whole";
@@ -152,20 +152,29 @@ export class PorchScene extends LongScene<PorchId> {
     this.drawFlies(t);
   }
 
-  /** Somebody in the room, going past the window, not hurrying. */
+  /** Somebody in the room, going past the window, not hurrying. Behind the glass: the bars go back on top. */
   private drawWindowShadow(t: number): void {
     const ctx = this.ctx;
     const walked = (t * 5) % 120;
     if (walked > 40) return;
     const x = Math.round(8 + walked);
-    ctx.fillStyle = rgba("#6a4a30", 0.55);
+    const top = this.deck - 50;
     ctx.save();
     ctx.beginPath();
-    ctx.rect(18, this.deck - 50, 32, 32);
+    ctx.rect(18, top, 32, 32);
     ctx.clip();
-    ctx.fillRect(x, this.deck - 38, 8, 20);
-    fillDisc(ctx, x + 4, this.deck - 42, 3, rgba("#6a4a30", 0.55));
+    // One flat colour, so nothing overlaps darker: a rounded head, a neck, shoulders and a body.
+    ctx.fillStyle = mix(WARM, "#6a4a30", 0.55);
+    ctx.fillRect(x + 2, top + 5, 4, 1);
+    ctx.fillRect(x + 1, top + 6, 6, 4);
+    ctx.fillRect(x + 2, top + 10, 4, 1);
+    ctx.fillRect(x + 3, top + 11, 2, 1);
+    ctx.fillRect(x + 1, top + 12, 6, 1);
+    ctx.fillRect(x, top + 13, 8, 19);
     ctx.restore();
+    ctx.fillStyle = TRIM;
+    ctx.fillRect(33, top, 2, 32);
+    ctx.fillRect(18, top + 15, 32, 2);
   }
 
   /** It opens with the fleet, inward, and the hall light comes out across the deck. */
