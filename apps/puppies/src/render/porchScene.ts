@@ -5,8 +5,8 @@
  * and on the top mat, looking at the door, the Good Dog. The door comes open a little further the
  * more of them there are.
  *
- * And once, on their third pass, the somebody in the window stops, puts their hands up, comes through
- * the glass, and takes the cat off the sill. `?snatch` makes it the first pass, for looking at it.
+ * And the first time past, the somebody in the window stops, puts their hands up, comes through the
+ * glass, and takes the cat off the sill.
  */
 
 import type { PackZone } from "./pack.js";
@@ -45,7 +45,6 @@ const GRAB = 2.8;
 const LIFTED = 3.6;
 const GONE = 5.0;
 const SNATCH_X = 26;
-const SNATCH_PASS = typeof location !== "undefined" && new URLSearchParams(location.search).has("snatch") ? 0 : 2;
 
 interface Shard {
   x: number;
@@ -199,8 +198,7 @@ export class PorchScene extends LongScene<PorchId> {
     const ctx = this.ctx;
     const top = this.deck - 50;
     const walked = (t * 5) % 120;
-    const pass = Math.floor((t * 5) / 120);
-    if (this.snatchAt === null && pass >= SNATCH_PASS && this.sillCat && walked >= SNATCH_X - 8 && walked <= 40) {
+    if (this.snatchAt === null && this.sillCat && walked >= SNATCH_X - 8 && walked <= 40) {
       this.snatchAt = t;
       this.shards = [];
     }

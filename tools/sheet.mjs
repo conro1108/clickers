@@ -12,7 +12,7 @@
  * everything; the worlds before it are built up in every case. `stock=` multiplies what's held
  * (default is ten minutes of output), `condition=` sets the bar, `hour=` fakes the clock the mill's
  * sky runs on, `shots=dir` also keeps each phone-sized screenshot, `size=1280x720` is a window that
- * isn't a phone (the scenes lay out by height, and a short one is where things collide), `query=snatch`
+ * isn't a phone (the scenes lay out by height, and a short one is where things collide), `query=`
  * goes on the URL, and `frames=12 every=300` keeps that many shots of each, for something that moves.
  */
 import { mkdirSync, writeFileSync } from "node:fs";
