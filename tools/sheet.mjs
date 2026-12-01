@@ -12,7 +12,8 @@
  * everything; the worlds before it are built up in every case. `stock=` multiplies what's held
  * (default is ten minutes of output), `condition=` sets the bar, `hour=` fakes the clock the mill's
  * sky runs on, `shots=dir` also keeps each phone-sized screenshot, `size=1280x720` is a window that
- * isn't a phone (the scenes lay out by height, and a short one is where things collide).
+ * isn't a phone (the scenes lay out by height, and a short one is where things collide), `query=snatch`
+ * goes on the URL, and `frames=12 every=300` keeps that many shots of each, for something that moves.
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -85,7 +86,7 @@ if (args.hour) {
     };
   }, args.hour);
 }
-await page.goto(`http://localhost:${port}/`);
+await page.goto(`http://localhost:${port}/${args.query ? `?${args.query}` : ""}`);
 const doors = await page.evaluate(async () => {
   const { WORLD_COPY } = await import("/src/worlds.ts");
   return Object.entries(WORLD_COPY).map(([id, c]) => [id, c.door]);
@@ -101,6 +102,10 @@ for (const stage of stages) {
     if (await back.isVisible().catch(() => false)) await back.click();
     await page.waitForTimeout(Number(args.settle ?? 2500));
     if (args.shots) await page.screenshot({ path: join(args.shots, `${game}-${String(w).padStart(2, "0")}-${doors[w][0]}-${stage}.png`) });
+    for (let f = 0; args.shots && f < Number(args.frames ?? 0); f++) {
+      await page.waitForTimeout(Number(args.every ?? 300));
+      await page.locator("canvas.scene").first().screenshot({ path: join(args.shots, `${game}-${String(w).padStart(2, "0")}-${stage}-f${String(f).padStart(2, "0")}.png`) });
+    }
     await page.addStyleTag({ content: ".world-strip,.world-scrim,.tap-hint{visibility:hidden!important}" });
     const png = await page.locator("canvas.scene").first().screenshot();
     cells.push({ stage, w, src: `data:image/png;base64,${png.toString("base64")}` });

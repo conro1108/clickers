@@ -4,9 +4,13 @@
  * door, the Height Chart up the frame, the House Cat on the rail, the Porch Lights with their moths,
  * and on the top mat, looking at the door, the Good Dog. The door comes open a little further the
  * more of them there are.
+ *
+ * And once, on their third pass, the somebody in the window stops, puts their hands up, comes through
+ * the glass, and takes the cat off the sill. `?snatch` makes it the first pass, for looking at it.
  */
 
 import type { PackZone } from "./pack.js";
+import type { Sprite } from "./pixel.js";
 import { LongScene, type Spot } from "./longScene.js";
 import { SCENE_W, clamp, mix, rgba } from "./millScene.js";
 
@@ -29,6 +33,30 @@ const LAWN = "#3a5a3a";
 const LAWN_LOW = "#22402e";
 const WARM = "#ffd890";
 const FIREFLY = "#e8f080";
+const ROOM_DARK = "#241e30";
+const FIGURE_DARK = "#140f1a";
+const GLASS = "#f2deaa";
+const GLASS_EDGE = "#c8a870";
+
+/** The snatch, in seconds from the moment they stop: hands up, through the glass, the cat, gone. */
+const ARMS_UP = 1.2;
+const BREAK = 2.0;
+const GRAB = 2.8;
+const LIFTED = 3.6;
+const GONE = 5.0;
+const SNATCH_X = 26;
+const SNATCH_PASS = typeof location !== "undefined" && new URLSearchParams(location.search).has("snatch") ? 0 : 2;
+
+interface Shard {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  w: number;
+  h: number;
+  ground: number;
+  down: boolean;
+}
 
 export class PorchScene extends LongScene<PorchId> {
   protected readonly first = "crumb" as const;
@@ -41,6 +69,11 @@ export class PorchScene extends LongScene<PorchId> {
   private doorRect = { x: 70, y: 100, w: 36, h: 100 };
   private moths: { a: number; r: number; light: number }[] = [];
   private flies: (Spot & { phase: number })[] = [];
+  /** When they stopped at the window, in scene time; null until they do. Kept across resizes. */
+  private snatchAt: number | null = null;
+  private shards: Shard[] = [];
+  /** The cat on the left sill, as last drawn: what gets carried off. */
+  private sillCat: Sprite | null = null;
 
   protected layOut(r: () => number): void {
     const sh = this.sh;
@@ -146,35 +179,163 @@ export class PorchScene extends LongScene<PorchId> {
     this.each("house", (spot, _, __, s) => this.stand(s, spot.x, spot.y));
     this.each("crumb", (spot, _, __, s) => this.stand(s, spot.x, spot.y));
     this.each("feast", (spot, _, __, s) => this.stand(s, spot.x, spot.y));
-    this.each("guest", (spot, i, broken, s) => this.stand(s, spot.x, spot.y - (!broken && Math.sin(t * 0.4 + i * 3) > 0.92 ? 1 : 0)));
+    this.sillCat = null;
+    this.each("guest", (spot, i, broken, s) => {
+      if (i === 0) {
+        if (!broken) this.sillCat = s;
+        if (this.snatchAt !== null && t - this.snatchAt >= GRAB) return;
+      }
+      this.stand(s, spot.x, spot.y - (!broken && Math.sin(t * 0.4 + i * 3) > 0.92 ? 1 : 0));
+    });
+    this.drawCarried(t);
     this.drawLights(t);
     this.drawDog(t);
     this.drawFlies(t);
+    this.drawShards();
   }
 
   /** Somebody in the room, going past the window, not hurrying. Behind the glass: the bars go back on top. */
   private drawWindowShadow(t: number): void {
     const ctx = this.ctx;
-    const walked = (t * 5) % 120;
-    if (walked > 40) return;
-    const x = Math.round(8 + walked);
     const top = this.deck - 50;
+    const walked = (t * 5) % 120;
+    const pass = Math.floor((t * 5) / 120);
+    if (this.snatchAt === null && pass >= SNATCH_PASS && this.sillCat && walked >= SNATCH_X - 8 && walked <= 40) {
+      this.snatchAt = t;
+      this.shards = [];
+    }
+    const since = this.snatchAt === null ? -1 : t - this.snatchAt;
+    if (since >= BREAK && this.shards.length === 0) this.shatter();
+    const broken = since >= BREAK;
+
     ctx.save();
     ctx.beginPath();
     ctx.rect(18, top, 32, 32);
     ctx.clip();
-    // One flat colour, so nothing overlaps darker: a rounded head, a neck, shoulders and a body.
-    ctx.fillStyle = mix(WARM, "#6a4a30", 0.55);
+    if (broken) {
+      ctx.fillStyle = ROOM_DARK;
+      ctx.fillRect(18, top, 32, 32);
+    }
+    if (since < 0 && walked <= 40) this.figure(Math.round(8 + walked), top, 0, false, 0);
+    else if (since >= 0 && since < GONE) {
+      const up = clamp((since - ARMS_UP) / (BREAK - ARMS_UP), 0, 1);
+      const reach = since >= BREAK && since < GRAB ? Math.sin(((since - BREAK) / (GRAB - BREAK)) * Math.PI) : 0;
+      const walk = clamp((since - LIFTED) / (GONE - LIFTED), 0, 1);
+      this.figure(Math.round(SNATCH_X - walk * 34), top + Math.round(reach * 4), broken ? 0 : up, broken, reach);
+    }
+    ctx.restore();
+
+    if (broken) this.teeth(top);
+    else {
+      ctx.fillStyle = TRIM;
+      ctx.fillRect(33, top, 2, 32);
+      ctx.fillRect(18, top + 15, 32, 2);
+    }
+  }
+
+  /** One flat colour, so nothing overlaps darker. `up` raises the hands; `reach` sends them down to the sill. */
+  private figure(x: number, top: number, up: number, dark: boolean, reach: number): void {
+    const ctx = this.ctx;
+    ctx.fillStyle = dark ? FIGURE_DARK : mix(WARM, "#6a4a30", 0.55);
     ctx.fillRect(x + 2, top + 5, 4, 1);
     ctx.fillRect(x + 1, top + 6, 6, 4);
     ctx.fillRect(x + 2, top + 10, 4, 1);
     ctx.fillRect(x + 3, top + 11, 2, 1);
     ctx.fillRect(x + 1, top + 12, 6, 1);
     ctx.fillRect(x, top + 13, 8, 19);
+    if (up > 0) {
+      // Hands up to the glass: arms out from the shoulders and climbing.
+      const lift = Math.round(up * 9);
+      ctx.fillRect(x - 2, top + 14 - lift, 2, 6 + lift);
+      ctx.fillRect(x + 8, top + 14 - lift, 2, 6 + lift);
+    }
+    if (reach > 0) {
+      ctx.fillRect(x - 1, top + 14, 2, Math.round(10 + reach * 10));
+      ctx.fillRect(x + 7, top + 14, 2, Math.round(10 + reach * 10));
+    }
+  }
+
+  /** What's left in the frame: a ring of jagged glass round a dark hole. */
+  private teeth(top: number): void {
+    const ctx = this.ctx;
+    const edge = [3, 1, 4, 2, 0, 5, 2, 1, 3, 0, 2, 4, 1, 0, 3, 2];
+    for (let i = 0; i < 32; i += 2) {
+      const n = edge[i / 2]!;
+      const m = edge[(i / 2 + 5) % 16]!;
+      ctx.fillStyle = GLASS;
+      ctx.fillRect(18 + i, top, 2, n);
+      ctx.fillRect(18 + i, top + 32 - m, 2, m);
+      ctx.fillRect(18, top + i, m, 2);
+      ctx.fillRect(50 - n, top + i, n, 2);
+      ctx.fillStyle = GLASS_EDGE;
+      if (n) ctx.fillRect(18 + i, top + n - 1, 1, 1);
+      if (m) ctx.fillRect(18 + m - 1, top + i, 1, 1);
+    }
+  }
+
+  /** The glass goes out onto the deck and the lawn, and stays there. */
+  private shatter(): void {
+    const top = this.deck - 50;
+    for (let i = 0; i < 30; i++) {
+      const x = 18 + Math.random() * 32;
+      const y = top + Math.random() * 32;
+      this.shards.push({
+        x,
+        y,
+        vx: (x - 34) * 2.2 + (Math.random() - 0.5) * 30,
+        vy: -10 - Math.random() * 35,
+        w: 1 + Math.floor(Math.random() * (i < 8 ? 5 : 3)),
+        h: 1 + Math.floor(Math.random() * (i < 8 ? 4 : 2)),
+        ground: this.deck + 2 + Math.random() * Math.min(40, this.sh - this.deck - 6),
+        down: false,
+      });
+    }
+  }
+
+  private drawShards(): void {
+    const ctx = this.ctx;
+    for (const g of this.shards) {
+      if (!g.down) {
+        g.vy += 140 * this.dt;
+        g.x += g.vx * this.dt;
+        g.y += g.vy * this.dt;
+        if (g.vy > 0 && g.y >= g.ground) {
+          g.y = g.ground;
+          g.down = true;
+        }
+      }
+      ctx.fillStyle = GLASS;
+      ctx.fillRect(Math.round(g.x), Math.round(g.y), g.w, g.down ? Math.max(1, g.h - 1) : g.h);
+      if (g.w > 1) {
+        ctx.fillStyle = GLASS_EDGE;
+        ctx.fillRect(Math.round(g.x) + g.w - 1, Math.round(g.y), 1, 1);
+      }
+    }
+  }
+
+  /** The cat, off the sill and up into their arms, and away with them into the dark. */
+  private drawCarried(t: number): void {
+    if (this.snatchAt === null || !this.sillCat) return;
+    const since = t - this.snatchAt;
+    if (since < GRAB || since >= GONE) return;
+    const ctx = this.ctx;
+    const top = this.deck - 50;
+    const sill = this.spots.guest[0]!;
+    const lift = clamp((since - GRAB) / (LIFTED - GRAB), 0, 1);
+    const walk = clamp((since - LIFTED) / (GONE - LIFTED), 0, 1);
+    const x = mix1(sill.x, SNATCH_X + 4, lift) - walk * 34;
+    const y = mix1(sill.y, top + 26, lift);
+    ctx.save();
+    if (walk > 0) {
+      ctx.beginPath();
+      ctx.rect(18, top, 32, 32);
+      ctx.clip();
+    }
+    this.stand(this.sillCat, x, y);
+    // Arms round it.
+    ctx.fillStyle = FIGURE_DARK;
+    ctx.fillRect(Math.round(x - 5), Math.round(y - 4), 10, 2);
     ctx.restore();
-    ctx.fillStyle = TRIM;
-    ctx.fillRect(33, top, 2, 32);
-    ctx.fillRect(18, top + 15, 32, 2);
   }
 
   /** It opens with the fleet, inward, and the hall light comes out across the deck. */
@@ -231,4 +392,8 @@ export class PorchScene extends LongScene<PorchId> {
       ctx.fillRect(Math.round(f.x + Math.sin(t * 0.3 + f.phase) * 6), Math.round(f.y + Math.cos(t * 0.4 + f.phase) * 3), 1, 1);
     }
   }
+}
+
+function mix1(a: number, b: number, k: number): number {
+  return a + (b - a) * k;
 }
