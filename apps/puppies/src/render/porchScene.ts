@@ -6,7 +6,8 @@
  * more of them there are.
  *
  * And the first time past, the somebody in the window stops, puts their hands up, comes through the
- * glass, and takes the cat off the sill.
+ * glass, and takes the cat off the sill. It's a moment: tap the window while it's happening and they
+ * drop the cat, which lands back on the sill, and they back off into the room.
  */
 
 import type { PackZone } from "./pack.js";
@@ -44,6 +45,8 @@ const BREAK = 2.0;
 const GRAB = 2.8;
 const LIFTED = 3.6;
 const GONE = 5.0;
+/** Caught: how long the cat takes to land back on the sill. */
+const DROP = 0.5;
 const SNATCH_X = 26;
 
 interface Shard {
@@ -70,6 +73,9 @@ export class PorchScene extends LongScene<PorchId> {
   private flies: (Spot & { phase: number })[] = [];
   /** When they stopped at the window, in scene time; null until they do. Kept across resizes. */
   private snatchAt: number | null = null;
+  /** When somebody tapped the window mid-snatch, in scene time. */
+  private caughtAt: number | null = null;
+  private now = 0;
   private shards: Shard[] = [];
   /** The cat on the left sill, as last drawn: what gets carried off. */
   private sillCat: Sprite | null = null;
@@ -172,7 +178,26 @@ export class PorchScene extends LongScene<PorchId> {
     }
   }
 
+  /** Tapped during the snatch, anywhere on the window or the cat: they let go. */
+  catchAt(x: number, y: number): boolean {
+    if (this.snatchAt === null || this.caughtAt !== null) return false;
+    const since = this.now - this.snatchAt;
+    if (since < 0 || since >= GONE) return false;
+    const top = this.deck - 50;
+    if (x < 10 || x > 58 || y < top - 6 || y > this.deck + 4) return false;
+    this.caughtAt = this.now;
+    return true;
+  }
+
+  /** How far into the snatch it got: it stops where it was caught. */
+  private reached(t: number): number {
+    if (this.snatchAt === null) return -1;
+    const since = t - this.snatchAt;
+    return this.caughtAt === null ? since : Math.min(since, this.caughtAt - this.snatchAt);
+  }
+
   protected scene(t: number): void {
+    this.now = t;
     this.drawWindowShadow(t);
     this.drawDoor();
     this.each("house", (spot, _, __, s) => this.stand(s, spot.x, spot.y));
@@ -182,7 +207,8 @@ export class PorchScene extends LongScene<PorchId> {
     this.each("guest", (spot, i, broken, s) => {
       if (i === 0) {
         if (!broken) this.sillCat = s;
-        if (this.snatchAt !== null && t - this.snatchAt >= GRAB) return;
+        const dropping = this.caughtAt !== null && t - this.caughtAt < DROP;
+        if (this.reached(t) >= GRAB && (this.caughtAt === null || dropping)) return;
       }
       this.stand(s, spot.x, spot.y - (!broken && Math.sin(t * 0.4 + i * 3) > 0.92 ? 1 : 0));
     });
@@ -202,9 +228,12 @@ export class PorchScene extends LongScene<PorchId> {
       this.snatchAt = t;
       this.shards = [];
     }
-    const since = this.snatchAt === null ? -1 : t - this.snatchAt;
+    const since = this.reached(t);
     if (since >= BREAK && this.shards.length === 0) this.shatter();
     const broken = since >= BREAK;
+    // Caught: they let go and back off into the room, faster than they came.
+    const retreat = this.caughtAt === null ? 0 : (t - this.caughtAt) * 40;
+    const going = this.caughtAt === null ? since < GONE : retreat < 40;
 
     ctx.save();
     ctx.beginPath();
@@ -215,11 +244,12 @@ export class PorchScene extends LongScene<PorchId> {
       ctx.fillRect(18, top, 32, 32);
     }
     if (since < 0 && walked <= 40) this.figure(Math.round(8 + walked), top, 0, false, 0);
-    else if (since >= 0 && since < GONE) {
-      const up = clamp((since - ARMS_UP) / (BREAK - ARMS_UP), 0, 1);
-      const reach = since >= BREAK && since < GRAB ? Math.sin(((since - BREAK) / (GRAB - BREAK)) * Math.PI) : 0;
+    else if (since >= 0 && going) {
+      const free = this.caughtAt === null;
+      const up = free ? clamp((since - ARMS_UP) / (BREAK - ARMS_UP), 0, 1) : 0;
+      const reach = free && since >= BREAK && since < GRAB ? Math.sin(((since - BREAK) / (GRAB - BREAK)) * Math.PI) : 0;
       const walk = clamp((since - LIFTED) / (GONE - LIFTED), 0, 1);
-      this.figure(Math.round(SNATCH_X - walk * 34), top + Math.round(reach * 4), broken ? 0 : up, broken, reach);
+      this.figure(Math.round(SNATCH_X - walk * 34 - retreat), top + Math.round(reach * 4), broken ? 0 : up, broken, reach);
     }
     ctx.restore();
 
@@ -314,15 +344,27 @@ export class PorchScene extends LongScene<PorchId> {
   /** The cat, off the sill and up into their arms, and away with them into the dark. */
   private drawCarried(t: number): void {
     if (this.snatchAt === null || !this.sillCat) return;
-    const since = t - this.snatchAt;
+    const sill0 = this.spots.guest[0]!;
+    const heart = this.caughtAt === null ? 9 : t - this.caughtAt;
+    if (heart < 1.4) this.heart(sill0.x, sill0.y - 14 - heart * 10, 1 - heart / 1.4);
+    const since = this.reached(t);
     if (since < GRAB || since >= GONE) return;
     const ctx = this.ctx;
     const top = this.deck - 50;
     const sill = this.spots.guest[0]!;
     const lift = clamp((since - GRAB) / (LIFTED - GRAB), 0, 1);
     const walk = clamp((since - LIFTED) / (GONE - LIFTED), 0, 1);
-    const x = mix1(sill.x, SNATCH_X + 4, lift) - walk * 34;
-    const y = mix1(sill.y, top + 26, lift);
+    let x = mix1(sill.x, SNATCH_X + 4, lift) - walk * 34;
+    let y = mix1(sill.y, top + 26, lift);
+    if (this.caughtAt !== null) {
+      // Let go: back down to the sill in a hop, and a heart for whoever caught it.
+      const k = clamp((t - this.caughtAt) / DROP, 0, 1);
+      if (k >= 1) return;
+      x = mix1(x, sill.x, k);
+      y = mix1(y, sill.y, k) - Math.sin(k * Math.PI) * 6;
+      this.stand(this.sillCat, x, y);
+      return;
+    }
     ctx.save();
     if (walk > 0) {
       ctx.beginPath();
@@ -335,6 +377,19 @@ export class PorchScene extends LongScene<PorchId> {
     ctx.fillRect(Math.round(x - 5), Math.round(y - 4), 10, 2);
     ctx.restore();
   }
+
+  private heart(x: number, y: number, alpha: number): void {
+    const ctx = this.ctx;
+    ctx.fillStyle = rgba("#e8506a", alpha);
+    const cx = Math.round(x);
+    const cy = Math.round(y);
+    ctx.fillRect(cx - 3, cy, 2, 2);
+    ctx.fillRect(cx + 1, cy, 2, 2);
+    ctx.fillRect(cx - 3, cy + 1, 6, 2);
+    ctx.fillRect(cx - 2, cy + 3, 4, 1);
+    ctx.fillRect(cx - 1, cy + 4, 2, 1);
+  }
+
 
   /** It opens with the fleet, inward, and the hall light comes out across the deck. */
   private drawDoor(): void {

@@ -28,6 +28,9 @@ the monorepo is that retuning a rung is one edit.
 | Worlds, their order, gates, rungs, lands, upgrades | `packages/sim/src/solo/content.ts` |
 | Which worlds the strip shows: circles, and what a line has seen | `CIRCLE_STARTS` in `content.ts`, `knownCircles` in `economy.ts` |
 | Rates, prices | `packages/sim/src/solo/economy.ts` |
+| What a caught moment pays, how often they come (`momentReward`, `momentGap`) | `economy.ts`; the clock and the golden ball/potato are `components/Moment.tsx` (`?moment` for one every few seconds) |
+| A scene's own catchable moment (the porch snatch) | `catchAt` on the scene, e.g. puppies `render/porchScene.ts` |
+| Every sound, vibration, mute | `apps/<game>/src/sound.ts` (synthesised, no files) |
 | Time, commands, whether a gate is pending (`advance`, `applySiteCommand`, `gatePending`) | `packages/sim/src/solo/site.ts`, types in `state.ts` |
 | Weather | `packages/sim/src/solo/weather.ts` |
 | Heirlooms and perks | `packages/sim/src/solo/prestige.ts` |

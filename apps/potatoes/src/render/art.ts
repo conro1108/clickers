@@ -176,6 +176,56 @@ export const ICONS = {
     ],
     palette: { k: K, c: "#dfe7ee" },
   },
+
+  // A moment: the golden potato that hops across the picture, worth catching.
+  golden: {
+    rows: [
+      "....kkkkk...",
+      "..kkwwyyyk..",
+      ".kwwyyyyyok.",
+      ".kwyyyoyyyok",
+      "kwyyyyyyyyok",
+      "kyyyyyyyyook",
+      "kyyoyyyyyok.",
+      "kyyyyyyyook.",
+      ".kyyyyyook..",
+      "..kkooook...",
+      "....kkkk....",
+    ],
+    palette: { k: K, y: "#ffd84a", w: "#fff6c0", o: "#e0a020" },
+  },
+
+  // The mute button, both ways round.
+  sound: {
+    rows: [
+      "....k.......",
+      "...kk...k...",
+      "..kmk....k..",
+      "kkmmk.k..k..",
+      "kmmmk..k..k.",
+      "kmmmk..k..k.",
+      "kkmmk.k..k..",
+      "..kmk....k..",
+      "...kk...k...",
+      "....k.......",
+    ],
+    palette: { k: K, m: METAL.m },
+  },
+  muted: {
+    rows: [
+      "....k.......",
+      "...kk.......",
+      "..kmk.......",
+      "kkmmk.k...k.",
+      "kmmmk..k.k..",
+      "kmmmk...k...",
+      "kkmmk..k.k..",
+      "..kmk.k...k.",
+      "...kk.......",
+      "....k.......",
+    ],
+    palette: { k: K, m: METAL.m },
+  },
 } satisfies Record<string, Art>;
 
 export type IconName = keyof typeof ICONS;

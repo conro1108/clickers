@@ -31,6 +31,8 @@ interface SceneLike {
   start(): void;
   stop(): void;
   whistle(at?: { x: number; y: number }): void;
+  /** A scene's own moment, if one's on and this tap (buffer pixels) lands on it. Catches it if so. */
+  catchAt?(x: number, y: number): boolean;
 }
 
 /** One picture per world. Warping is a different place, not a repaint. */
@@ -53,7 +55,9 @@ const SceneCanvas = forwardRef<MillSceneHandle, {
   view: MillView;
   world?: solo.World;
   onPointerDown?: PointerEventHandler<HTMLCanvasElement>;
-}>(function SceneCanvas({ view, world = "outside", onPointerDown }, ref) {
+  /** A tap that caught the scene's own moment, in client pixels; it doesn't also whistle. */
+  onCatch?: (at: { x: number; y: number }) => void;
+}>(function SceneCanvas({ view, world = "outside", onPointerDown, onCatch }, ref) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<SceneLike | null>(null);
   // A ref, so the mount effect can seed the scene without depending on a view that changes every tick.
@@ -80,8 +84,31 @@ const SceneCanvas = forwardRef<MillSceneHandle, {
 
   useImperativeHandle(ref, () => ({ whistle: (at) => sceneRef.current?.whistle(at) }), []);
 
-  return <canvas ref={canvasRef} className="scene" onPointerDown={onPointerDown} />;
+  return (
+    <canvas
+      ref={canvasRef}
+      className="scene"
+      onPointerDown={(e) => {
+        const at = toBuffer(e);
+        if (onCatch && at && sceneRef.current?.catchAt?.(at.x, at.y)) {
+          e.preventDefault();
+          onCatch({ x: e.clientX, y: e.clientY });
+          return;
+        }
+        onPointerDown?.(e);
+      }}
+    />
+  );
 });
+
+function toBuffer(e: { currentTarget: HTMLCanvasElement; clientX: number; clientY: number }): { x: number; y: number } | null {
+  const rect = e.currentTarget.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0) return null;
+  return {
+    x: ((e.clientX - rect.left) / rect.width) * e.currentTarget.width,
+    y: ((e.clientY - rect.top) / rect.height) * e.currentTarget.height,
+  };
+}
 
 /** A tap on the canvas, in buffer pixels. */
 function whistleAt(
@@ -101,9 +128,10 @@ export const MillScene = forwardRef<MillSceneHandle, {
   mill: solo.SiteState;
   hoard: Yield;
   onWhistle: (at?: { x: number; y: number }) => void;
+  onCatch?: (at: { x: number; y: number }) => void;
   world?: solo.World;
   children?: ReactNode;
-}>(function MillScene({ mill, hoard, onWhistle, world = mill.world, children }, ref) {
+}>(function MillScene({ mill, hoard, onWhistle, onCatch, world = mill.world, children }, ref) {
   const view = useMemo<MillView>(() => {
     const working: MillView["working"] = {};
     const broken: MillView["broken"] = {};
@@ -137,6 +165,7 @@ export const MillScene = forwardRef<MillSceneHandle, {
         view={view}
         world={world}
         onPointerDown={(e) => whistleAt(e, onWhistle)}
+        onCatch={onCatch}
       />
       {children}
     </div>

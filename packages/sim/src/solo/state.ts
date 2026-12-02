@@ -59,6 +59,8 @@ export interface SiteLogEntry {
 
 export type SiteCommand =
   | { type: "click"; count: number }
+  /** A moment caught; `roll` in [0, 1) picks how big (`momentReward`). */
+  | { type: "catch"; roll: number }
   | { type: "buy_producer"; producer: SoloProducerId; qty: number }
   | { type: "buy_upgrade"; upgrade: string }
   | { type: "buy_land"; land: LandId }

@@ -1,6 +1,6 @@
 // Rates and prices for the homestead: pure functions of SiteState. Time integration lives in site.ts.
 
-import { Y, rate as asRate, type Yield, type Rate } from "../numbers.js";
+import { Y, ms, rate as asRate, type Millis, type Yield, type Rate } from "../numbers.js";
 import {
   LAND_BY_ID,
   landsIn,
@@ -153,6 +153,28 @@ export function clickYield(f: SiteState): Yield {
   }
   const back = 1 + 0.1 * perkLevel(f, "strong_click");
   return Y.of((flat + seconds * currentRate(f)) * back);
+}
+
+// --- Moments: something in the picture worth catching ---
+// Only while somebody's watching, so the app keeps the clock and nothing here is timed: a catch is a
+// lump sum, and offline still resolves exactly.
+
+/** The first one comes soon, so a new player finds out they exist. */
+export const MOMENT_FIRST_MS = ms(25_000);
+/** How long one stays catchable once it's on screen. */
+export const MOMENT_WINDOW_MS = ms(6_000);
+
+/** The wait after one, from a roll in [0, 1): a minute to two and a half. */
+export function momentGap(roll: number): Millis {
+  return ms(60_000 + roll * 90_000);
+}
+
+/** Mostly a minute and a quarter of output, now and then four minutes, rarely twenty. Never less than a good flurry of taps. */
+export function momentReward(f: SiteState, roll: number): { amount: Yield; tier: 0 | 1 | 2 } {
+  const tier = roll < 0.06 ? 2 : roll < 0.3 ? 1 : 0;
+  const seconds = [75, 240, 1200][tier]!;
+  const taps = [25, 80, 400][tier]!;
+  return { amount: Y.max(Y.of(seconds * currentRate(f)), Y.mul(clickYield(f), taps)), tier };
 }
 
 // --- Weather mitigation ---

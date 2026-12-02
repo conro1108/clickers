@@ -21,6 +21,11 @@ import { Sheet } from "./components/Sheet.js";
 import { hasSavedFarm, useFarm } from "./useFarm.js";
 import { culprit, kept, WORLD_COPY } from "./worlds.js";
 import { Num, Coins } from "./components/Coin.js";
+import { MomentBall, MomentPrize, useMoments } from "./components/Moment.js";
+import { sound } from "./sound.js";
+
+/** What a caught moment says, by how big it was. */
+const CAUGHT = ["Spud!", "Hot potato!", "Golden harvest!"] as const;
 
 type Screen = { kind: "home" } | { kind: "farm" };
 
@@ -546,6 +551,7 @@ function Homefarm({ onGo }: { onGo: (screen: Screen) => void }) {
 
   const onDig = useCallback((at?: { x: number; y: number }) => {
     dig();
+    sound.tap();
     sceneRef.current?.dig(at);
     setTaught((was) => {
       if (was) return was;
@@ -556,6 +562,22 @@ function Homefarm({ onGo }: { onGo: (screen: Screen) => void }) {
     setPops((p) => [...p.slice(-6), { id, text: `+${format(solo.clickYield(farm))}` }]);
     setTimeout(() => setPops((p) => p.filter((x) => x.id !== id)), 700);
   }, [dig, farm]);
+
+  const moments = useMoments(report === null && sheet === null && omen === null && cut === null && crossing === null);
+  const [prizes, setPrizes] = useState<{ id: number; at: { x: number; y: number }; text: string; tier: 0 | 1 | 2 }[]>([]);
+  const onCatch = useCallback(
+    (at: { x: number; y: number }) => {
+      const roll = Math.random();
+      const { amount, tier } = solo.momentReward(farm, roll);
+      dispatch({ type: "catch", roll });
+      sound.caught(tier);
+      const id = popId.current++;
+      setPrizes((p) => [...p, { id, at, text: `+${format(amount)}`, tier }]);
+      setTimeout(() => setPrizes((p) => p.filter((x) => x.id !== id)), 1600);
+    },
+    [farm, dispatch],
+  );
+  const [muted, setMuted] = useState(sound.muted);
 
   useSpaceToDig(onDig, report === null && sheet === null && omen === null && cut === null && crossing === null);
 
@@ -580,7 +602,19 @@ function Homefarm({ onGo }: { onGo: (screen: Screen) => void }) {
           </div>
         </div>
         <div className="hud-side">
-          <div className="hud-rate"><Num n={rate} />/s</div>
+          <div className="hud-rate">
+            <button
+              className="mute"
+              aria-label={muted ? "Sound on" : "Sound off"}
+              onClick={() => {
+                sound.setMuted(!muted);
+                setMuted(!muted);
+              }}
+            >
+              <PxIcon name={muted ? "muted" : "sound"} size={12} />
+            </button>{" "}
+            <Num n={rate} />/s
+          </div>
           <div className="soil" title="Condition">
             <div className="soil-track">
               <div
@@ -602,6 +636,16 @@ function Homefarm({ onGo }: { onGo: (screen: Screen) => void }) {
         world={heldWorld ?? farm.world}
         onDig={onDig}
       >
+        {moments.live && (
+          <MomentBall
+            key={moments.live.n}
+            live={moments.live}
+            onCatch={(at) => {
+              onCatch(at);
+              setTimeout(moments.done, 350);
+            }}
+          />
+        )}
         {/* The whole scene digs, which is not something a farm looks like it
             does. One sentence, once, and then never again. */}
         {!taught && <p className="tap-hint">Tap the farm to dig</p>}
@@ -637,6 +681,13 @@ function Homefarm({ onGo }: { onGo: (screen: Screen) => void }) {
           ))}
         </div>
       </div>
+
+      {prizes.map((p) => (
+        <MomentPrize key={p.id} at={p.at}>
+          <small>{CAUGHT[p.tier]}</small>
+          <Coins text={p.text} />
+        </MomentPrize>
+      ))}
 
       <nav className="nav">
         {nav.map((item) => (

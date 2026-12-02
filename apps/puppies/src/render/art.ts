@@ -124,6 +124,55 @@ export const ICONS = {
     palette: { k: K, m: METAL.m },
   },
 
+  // A moment: the golden ball that bounces across the picture, worth catching.
+  ball: {
+    rows: [
+      "...kkkk...",
+      "..kyyyyk..",
+      ".kyywyyyk.",
+      "kywwyyyssk",
+      "kyyyyyssyk",
+      "kyyyssyyyk",
+      "kysssyyyok",
+      ".kyyyyyok.",
+      "..kyoook..",
+      "...kkkk...",
+    ],
+    palette: { k: K, y: "#ffd84a", w: "#fff6c0", s: "#fff1a8", o: "#e0a020" },
+  },
+
+  // The mute button, both ways round.
+  sound: {
+    rows: [
+      "....k.......",
+      "...kk...k...",
+      "..kmk....k..",
+      "kkmmk.k..k..",
+      "kmmmk..k..k.",
+      "kmmmk..k..k.",
+      "kkmmk.k..k..",
+      "..kmk....k..",
+      "...kk...k...",
+      "....k.......",
+    ],
+    palette: { k: K, m: METAL.m },
+  },
+  muted: {
+    rows: [
+      "....k.......",
+      "...kk.......",
+      "..kmk.......",
+      "kkmmk.k...k.",
+      "kmmmk..k.k..",
+      "kmmmk...k...",
+      "kkmmk..k.k..",
+      "..kmk.k...k.",
+      "...kk.......",
+      "....k.......",
+    ],
+    palette: { k: K, m: METAL.m },
+  },
+
 } satisfies Record<string, Art>;
 
 export type IconName = keyof typeof ICONS;

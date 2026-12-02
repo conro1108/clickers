@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Y, solo, type Millis, type Yield } from "@clickers/sim";
 
 import { nowMs } from "./clock.js";
+import { sound } from "./sound.js";
 
 const SAVE_KEY = "puppy-mill:mill";
 /** How often batched whistles are folded into the sim. */
@@ -102,6 +103,8 @@ export function useMill(): MillRuntime {
         return;
       }
       setError(null);
+      if (cmd.type === "prestige" || (cmd.type === "buy_upgrade" && res.site.depth > millRef.current.depth)) sound.big();
+      else if (cmd.type.startsWith("buy_") || cmd.type === "repair" || cmd.type === "fix_all") sound.buy();
       setMill(res.site);
       save();
     },

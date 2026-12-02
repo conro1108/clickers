@@ -26,6 +26,7 @@ import {
 import {
   brokenCount,
   clickYield,
+  momentReward,
   currentRate,
   isLandAvailable,
   isLandMaxed,
@@ -283,6 +284,17 @@ export function applySiteCommand(f0: SiteState, cmd: SiteCommand, now: Millis): 
       const count = Math.max(0, Math.min(MAX_CLICKS_PER_FLUSH, Math.floor(cmd.count)));
       if (count === 0) return fail("Nothing to flush.");
       const gained = Y.mul(clickYield(site), count);
+      site = {
+        ...site,
+        stock: Y.add(site.stock, gained),
+        produced: Y.add(site.produced, gained),
+        lifetimeProduced: Y.add(site.lifetimeProduced, gained),
+      };
+      break;
+    }
+
+    case "catch": {
+      const gained = momentReward(site, Math.min(0.999, Math.max(0, cmd.roll || 0))).amount;
       site = {
         ...site,
         stock: Y.add(site.stock, gained),

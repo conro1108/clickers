@@ -29,6 +29,11 @@ import { Sheet } from "./components/Sheet.js";
 import { hasSavedMill, useMill } from "./useMill.js";
 import { WORLD_COPY, culprit, kept } from "./worlds.js";
 import { Num, Coins } from "./components/Coin.js";
+import { MomentBall, MomentPrize, useMoments } from "./components/Moment.js";
+import { sound } from "./sound.js";
+
+/** What a caught moment says, by how big it was. */
+const CAUGHT = ["Fetch!", "Good catch!", "Best dog ever!"] as const;
 
 type Screen = { kind: "home" } | { kind: "puppies" };
 
@@ -557,6 +562,7 @@ function Homefarm({ onGo }: { onGo: (screen: Screen) => void }) {
 
   const onWhistle = useCallback((at?: { x: number; y: number }) => {
     whistle();
+    sound.tap();
     sceneRef.current?.whistle(at);
     setTaught((was) => {
       if (was) return was;
@@ -567,6 +573,22 @@ function Homefarm({ onGo }: { onGo: (screen: Screen) => void }) {
     setPops((p) => [...p.slice(-6), { id, text: `+${format(solo.clickYield(mill))}` }]);
     setTimeout(() => setPops((p) => p.filter((x) => x.id !== id)), 700);
   }, [whistle, mill]);
+
+  const moments = useMoments(report === null && sheet === null && omen === null && !converging && walk === null);
+  const [prizes, setPrizes] = useState<{ id: number; at: { x: number; y: number }; text: string; tier: 0 | 1 | 2 }[]>([]);
+  const onCatch = useCallback(
+    (at: { x: number; y: number }) => {
+      const roll = Math.random();
+      const { amount, tier } = solo.momentReward(mill, roll);
+      dispatch({ type: "catch", roll });
+      sound.caught(tier);
+      const id = popId.current++;
+      setPrizes((p) => [...p, { id, at, text: `+${format(amount)}`, tier }]);
+      setTimeout(() => setPrizes((p) => p.filter((x) => x.id !== id)), 1600);
+    },
+    [mill, dispatch],
+  );
+  const [muted, setMuted] = useState(sound.muted);
 
   useSpaceToWhistle(onWhistle, report === null && sheet === null && omen === null && !converging && walk === null);
 
@@ -595,7 +617,19 @@ function Homefarm({ onGo }: { onGo: (screen: Screen) => void }) {
           </div>
         </div>
         <div className="hud-side">
-          <div className="hud-rate"><Num n={rate} />/s</div>
+          <div className="hud-rate">
+            <button
+              className="mute"
+              aria-label={muted ? "Sound on" : "Sound off"}
+              onClick={() => {
+                sound.setMuted(!muted);
+                setMuted(!muted);
+              }}
+            >
+              <PxIcon name={muted ? "muted" : "sound"} size={12} />
+            </button>{" "}
+            <Num n={rate} />/s
+          </div>
           <div className="bedding" title="Condition">
             <div className="bedding-track">
               <div
@@ -616,7 +650,18 @@ function Homefarm({ onGo }: { onGo: (screen: Screen) => void }) {
         hoard={budget}
         world={heldWorld ?? mill.world}
         onWhistle={onWhistle}
+        onCatch={onCatch}
       >
+        {moments.live && (
+          <MomentBall
+            key={moments.live.n}
+            live={moments.live}
+            onCatch={(at) => {
+              onCatch(at);
+              setTimeout(moments.done, 350);
+            }}
+          />
+        )}
         {/* The whole scene whistles, which is not something a mill looks like it
             does. One sentence, once, and then never again. */}
         {!taught && <p className="tap-hint">Tap the mill to whistle</p>}
@@ -651,6 +696,13 @@ function Homefarm({ onGo }: { onGo: (screen: Screen) => void }) {
           ))}
         </div>
       </div>
+
+      {prizes.map((p) => (
+        <MomentPrize key={p.id} at={p.at}>
+          <small>{CAUGHT[p.tier]}</small>
+          <Coins text={p.text} />
+        </MomentPrize>
+      ))}
 
       <nav className="nav">
         {nav.map((item) => (
