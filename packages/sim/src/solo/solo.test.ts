@@ -153,16 +153,18 @@ describe("the worlds", () => {
     expect(site.depth).toBe(WORLDS.length - 1);
   });
 
-  it("defends with the deepest world's buildings only, and stops selling them at the cap", () => {
+  it("sells only the deepest world's buildings, keeps the earlier ones counting for less, and stops at the cap", () => {
     const outside: SiteState = { ...developedSite("land"), stock: 1e40 as never, land: { windbreak: 13 } };
     expect(mitigation(outside, "breakage")).toBe(MAX_MITIGATION);
     expect(applySiteCommand(outside, { type: "buy_land", land: "windbreak" }, outside.checkpointAt).ok).toBe(false);
 
     const inside: SiteState = { ...outside, depth: 1, world: "outside" };
-    expect(mitigation(inside, "breakage")).toBe(0);
+    const carried = mitigation(inside, "breakage");
+    expect(carried).toBeGreaterThan(0);
+    expect(carried).toBeLessThan(MAX_MITIGATION);
     expect(applySiteCommand(inside, { type: "buy_land", land: "windbreak" }, inside.checkpointAt).ok).toBe(false);
     const built = mustApplySite(inside, { type: "buy_land", land: "inner_beds" }, inside.checkpointAt);
-    expect(mitigation(built, "breakage")).toBeGreaterThan(0);
+    expect(mitigation(built, "breakage")).toBeGreaterThan(carried);
   });
 
   it("closes every door on a hand-down, but remembers how far it got", () => {

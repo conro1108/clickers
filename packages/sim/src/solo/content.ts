@@ -1020,10 +1020,11 @@ export const SOLO_UPGRADE_BY_ID: Record<string, SoloUpgrade> = Object.fromEntrie
 // Most weather lands while the tab is closed, so anything timed would protect
 // nothing. These are levelled buildings that just keep working.
 //
-// Only the deepest open world's four count (`landsFor`). They cover the whole
-// site, because that world's weather hits the whole site, but they do nothing
-// for the next world's: otherwise a few million in windbreaks caps the game and
-// every deeper building is dead on arrival.
+// Only the deepest open world's four are sold (`landsFor`). They cover the whole
+// site, because that world's weather hits the whole site. Earlier worlds' keep
+// counting, at half per world back (`LAND_CARRY` in `mitigation`): at full
+// strength a few million in windbreaks would cap the game and every deeper
+// building would be dead on arrival; at none, a gate wiped your defences.
 // ---------------------------------------------------------------------------
 
 export type LandId =
@@ -1081,8 +1082,8 @@ export interface Land {
   baseCost: Yield;
   growth: number;
   /**
-   * Which world's weather it stands against. It counts, and is sold, only while
-   * that's the deepest open world; see `landsFor`.
+   * Which world it belongs to. Sold only while that's the deepest open world
+   * (`landsFor`); counts for less with every world opened past it (`mitigation`).
    */
   world: World;
 }

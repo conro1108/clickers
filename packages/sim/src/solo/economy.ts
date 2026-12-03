@@ -179,17 +179,27 @@ export function momentReward(f: SiteState, roll: number): { amount: Yield; tier:
 
 // --- Weather mitigation ---
 
-/** The buildings that count: the deepest open world's, the same world whose weather is blowing. */
+/** The buildings for sale: the deepest open world's, the same world whose weather is blowing. */
 export function landsFor(f: SiteState): readonly Land[] {
   return landsIn(WORLDS[f.depth] ?? "outside");
 }
 
-/** 0..MAX_MITIGATION; levels compound with diminishing returns. */
+/** How much of a building's protection survives each gate past its world. */
+export const LAND_CARRY = 0.5;
+
+/**
+ * 0..MAX_MITIGATION; levels compound with diminishing returns. Every open world's buildings count,
+ * an earlier world's at `LAND_CARRY` per world back (in its share of damage let through), so a gate
+ * thins your defences rather than wiping them, and the new world's first level still adds on top.
+ */
 export function mitigation(f: SiteState, role: LandRole): number {
   let through = 1;
-  for (const land of landsFor(f)) {
-    if (land.role !== role) continue;
-    through *= Math.pow(1 - land.perLevel, landLevel(f, land.id));
+  for (let w = 0; w <= f.depth && w < WORLDS.length; w++) {
+    const weight = Math.pow(LAND_CARRY, f.depth - w);
+    for (const land of landsIn(WORLDS[w]!)) {
+      if (land.role !== role) continue;
+      through *= Math.pow(1 - land.perLevel, landLevel(f, land.id) * weight);
+    }
   }
   if (role === "condition" || role === "breakage") {
     through *= Math.pow(1 - 0.08, perkLevel(f, "deep_condition"));

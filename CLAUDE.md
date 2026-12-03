@@ -104,6 +104,7 @@ agree only on the producer ids they switch on.
   farm's. A rung sprite from `art.ts` stood in one of them is a shop icon next to a door: a waiter
   the size of a dinner plate. People there come from `figures.ts`, and doors, worktops and table legs
   are multiples of its `ADULT`.
-- Only the deepest open world's four buildings count (`landsFor`), so a site's
-  defences drop to its perks at every gate. Pricing a world's buildings so the
-  first level isn't cheap on arrival leaves that world undefended.
+- Only the deepest open world's four buildings are sold (`landsFor`); earlier
+  worlds' count at half per gate past them (`LAND_CARRY`), so a site's defences
+  thin at every gate. Pricing a world's buildings so the first level isn't cheap
+  on arrival leaves that world thinly defended.
