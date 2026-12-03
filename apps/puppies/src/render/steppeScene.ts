@@ -1,13 +1,14 @@
 /**
  * Long ago (engine world `wild`): the steppe, fifteen thousand years back, at the blue end of a winter
- * day. Snow to the edge of the world, the ice sheet along the bottom of the sky, a tor of old rock on
+ * day. Stars and an aurora over a range lit pink by the set sun, the ice sheet in a cliff along the
+ * foot of it, a frozen lake with the aurora in it, dunes of snow to the front, a tor of old rock on
  * the left, and wolves. That's all, at first. Rung by rung a people's camp fills in round them: Flint
  * Scraps left in the snow at the edge of it, Ochre Hands up the tor, Bone Windbreaks on the windward
  * side, Tusk Huts with their doors lit, the Mammoth Herd going by along the ice, the Shared Trail up
  * from where the wolves are, the Wolf Moon (and a wolf on the tor under it), Painted Caves in the foot
  * of the rock, Grandmothers at the hut doors and, by each, chin on paws, the First Dog. The pack is
  * wolves here, and the more First Dogs there are, the more of it has turned into dogs. The aurora
- * comes out as the place fills. Low warmth: the sky greys over, the glow goes, and it snows sideways.
+ * is always there, and fills the sky as the place fills. Low warmth: the sky greys over, the glow goes, and it snows sideways.
  */
 
 import { DOG_COAT, POSE, WOLF_POSES, WOLF_PUP, ZZZ } from "./art.js";
@@ -19,13 +20,10 @@ import { artCanvas, type Art } from "./pixel.js";
 type SteppeId = "flint" | "ochre" | "cairn" | "tusk" | "herd" | "trail" | "moon" | "cave" | "ancestor" | "eighth";
 const IDS: readonly SteppeId[] = ["flint", "ochre", "cairn", "tusk", "herd", "trail", "moon", "cave", "ancestor", "eighth"];
 
-const SKY = ["#1c2450", "#34467e", "#6a7cb4", "#b4aed0", "#eec4bc"];
+const SKY = ["#0a0f30", "#1a2458", "#34467e", "#6a6ca8", "#c49ab8", "#f2b8a8"];
 const OVERCAST = "#7a8298";
 const DUSK = "#ffb89a";
-const ICE = "#b8c8e4";
 const ICE_LINE = "#8ea4cc";
-const ICE_TOP = "#f4f8ff";
-const PEAK = "#8090b8";
 const SNOW_FAR = "#cfd2e6";
 const SNOW_NEAR = "#eef2fa";
 const SNOW_COLD = "#b4bed4";
@@ -41,6 +39,14 @@ const AURORA = "#6ae8b4";
 const AURORA_TOP = "#8a7ad8";
 const MOONLIGHT = "#fff6dc";
 const INK = "#2a2c3e";
+const RIDGE_DARK = "#2e3664";
+const RIDGE = "#4a5288";
+const RIDGE_LIT = "#e8a8b0";
+const GLACIER = "#9cc4ec";
+const GLACIER_DEEP = "#4a78c0";
+const GLACIER_LIT = "#e4f4ff";
+const LAKE = "#5a7ab8";
+const LAKE_LIT = "#a8c8f0";
 
 /** The pack, long ago: wolves, a third as many as there'd be dogs, so the place stays empty. */
 class Wolves extends Pack {
@@ -107,6 +113,7 @@ export class SteppeScene extends LongScene<SteppeId> {
   private flakes: Flake[] = [];
   private tufts: (Spot & { tall: boolean })[] = [];
   private drifts: (Spot & { w: number })[] = [];
+  private stars: (Spot & { phase: number; bright: boolean })[] = [];
   /** The tor, painted with the backdrop but drawn over the herd, which goes behind it. */
   private torPaper = document.createElement("canvas");
 
@@ -184,6 +191,11 @@ export class SteppeScene extends LongScene<SteppeId> {
       const x = Math.floor(r() * SCENE_W);
       for (let k = 0; k < 3; k++) this.tufts.push({ x: x + Math.round(r() * 6), y: y + Math.round(r() * 2), tall: r() < 0.4 });
     }
+    this.stars = [];
+    for (let i = 0; i < 70; i++) {
+      const y = Math.floor(Math.pow(r(), 1.6) * hz * 0.7);
+      this.stars.push({ x: Math.floor(r() * SCENE_W), y, phase: r() * 6.28, bright: r() < 0.15 });
+    }
     this.drifts = [];
     for (let i = 0; i < 26; i++) this.drifts.push({ x: Math.floor(r() * SCENE_W) - 10, y: Math.round(hz + 3 + r() * (sh - hz - 4)), w: 8 + Math.floor(r() * 26) });
   }
@@ -204,23 +216,51 @@ export class SteppeScene extends LongScene<SteppeId> {
         ctx.fillRect(x, y, 4, 1);
       }
     }
-    // Far mountains on the right, snow on their tops.
-    for (let x = 96; x < SCENE_W; x++) {
-      const h = Math.round(12 + 7 * Math.sin(x / 9) + 5 * Math.sin(x / 4.3 + 1) + (x - 96) * 0.08);
+    for (const st of this.stars) {
+      ctx.fillStyle = rgba("#ffffff", (st.bright ? 0.9 : 0.5) * (1 - cold) * (1 - st.y / hz));
+      ctx.fillRect(st.x, st.y, 1, 1);
+    }
+    // The range: big, jagged, all along the back. Lit pink on the faces toward the set sun (right),
+    // deep blue on the others, snow down their upper halves.
+    const ridge = (x: number) => {
+      const tri = (p: number, w: number) => Math.abs(((x / w + p) % 1) * 2 - 1);
+      return Math.round(hz * 0.2 + hz * 0.24 * (1 - tri(0.3, 67)) + hz * 0.09 * (1 - tri(0.15, 29)));
+    };
+    const SHADE = "#a8aed8";
+    for (let x = 0; x < SCENE_W; x++) {
+      const h = ridge(x);
+      // Which way the face looks: falling to the right, it catches the set sun.
+      const lit = ridge(x + 2) <= ridge(x - 2);
+      const snowline = Math.round(h * (0.42 + 0.12 * Math.sin(x / 8)));
       for (let y = hz - h; y < hz; y++) {
-        ctx.fillStyle = y < hz - h + 3 ? mix(CAP, OVERCAST, cold * 0.4) : mix(PEAK, OVERCAST, cold * 0.5);
+        const fromTop = y - (hz - h);
+        const snowy = fromTop < h - snowline;
+        let c = snowy ? (lit ? RIDGE_LIT : SHADE) : lit ? RIDGE : RIDGE_DARK;
+        // Ragged where the snow gives out.
+        if (!snowy && fromTop - (h - snowline) < 3 && (x * 5 + fromTop) % 4 === 0) c = lit ? RIDGE_LIT : SHADE;
+        if (fromTop === 0) c = lit ? "#fff0f0" : CAP;
+        // Haze at the foot, where it's furthest off.
+        const haze = Math.pow((y - (hz - h)) / Math.max(1, h), 3) * 0.45;
+        ctx.fillStyle = mix(mix(c, SKY[3]!, haze), OVERCAST, cold * 0.55);
         ctx.fillRect(x, y, 1, 1);
       }
     }
-    // The ice sheet: a wall along the bottom of the sky, as far as anyone has ever walked.
-    for (let x = 0; x < 128; x++) {
-      const end = x > 104 ? (x - 104) * 0.5 : 0;
-      const h = Math.round(11 + 1.5 * Math.sin(x / 13) + Math.sin(x / 3.1) * 0.6 - end);
+    // The ice sheet: a cliff of it in front of the range, seracs and crevasses, glowing blue inside.
+    for (let x = 0; x < 132; x++) {
+      const end = x > 108 ? (x - 108) * 0.9 : 0;
+      const serac = ((x * 13) % 7) - 3;
+      const h = Math.round(hz * 0.16 + 3 * Math.sin(x / 11) + 2 * Math.sin(x / 4.3) + (Math.floor(x / 6) % 3 === 0 ? serac * 0.6 : 0) - end);
       if (h <= 0) continue;
-      ctx.fillStyle = mix(ICE_TOP, OVERCAST, cold * 0.3);
-      ctx.fillRect(x, hz - h, 1, 1);
-      ctx.fillStyle = mix((x * 7) % 5 === 0 || (x * 3) % 11 === 0 ? ICE_LINE : ICE, OVERCAST, cold * 0.45);
-      ctx.fillRect(x, hz - h + 1, 1, h - 1);
+      for (let k = 0; k < h; k++) {
+        const y = hz - h + k;
+        const depth = k / h;
+        let c = mix(GLACIER, GLACIER_DEEP, Math.pow(depth, 1.4));
+        if (k < 2) c = GLACIER_LIT;
+        else if (x % 6 === 0 || (x * 7) % 17 === 0) c = mix(c, GLACIER_DEEP, 0.55);
+        else if ((x + 1) % 6 === 0) c = mix(c, GLACIER_LIT, 0.35);
+        ctx.fillStyle = mix(c, OVERCAST, cold * 0.45);
+        ctx.fillRect(x, y, 1, 1);
+      }
     }
     // The plain: snow to the front, pinker far off, white near, bluer the colder it is.
     for (let y = hz; y < sh; y++) {
@@ -230,11 +270,48 @@ export class SteppeScene extends LongScene<SteppeId> {
     }
     ctx.fillStyle = rgba(ICE_LINE, 0.5);
     ctx.fillRect(0, hz, SCENE_W, 1);
+    // A frozen lake under the range: the sky upside down in it, and cracks.
+    const lakeH = this.lakeH();
+    for (let y = hz + 1; y < hz + 1 + lakeH; y++) {
+      const k = (y - hz) / lakeH;
+      const left = Math.round(64 + 10 * k * k);
+      for (let x = left; x < SCENE_W; x++) {
+        const sky = mix(SKY[3]!, SKY[4]!, 1 - k);
+        let c = mix(LAKE, sky, 0.55 - k * 0.3);
+        if ((x * 3 + y * 7) % 23 === 0) c = LAKE_LIT;
+        ctx.fillStyle = mix(c, OVERCAST, cold * 0.5);
+        ctx.fillRect(x, y, 1, 1);
+      }
+      ctx.fillStyle = rgba("#ffffff", 0.5);
+      ctx.fillRect(left, y, 1, 1);
+    }
+    ctx.fillStyle = rgba("#ffffff", 0.55);
+    for (let x = 70; x < SCENE_W; x += 1) if (Math.sin(x / 5.3) + Math.sin(x / 2.1) > 1.3) ctx.fillRect(x, hz + 1 + lakeH, 1, 1);
+    ctx.fillStyle = rgba(LAKE, 0.8);
+    for (const [cx, len] of [[96, 14], [140, 18], [166, 9]] as const) {
+      for (let q = 0; q < len; q++) ctx.fillRect(cx + q, hz + 2 + Math.round((q * 0.37 + Math.sin(q)) % lakeH), 1, 1);
+    }
     for (const d of this.drifts) {
       ctx.fillStyle = rgba(DRIFT, 0.32 + 0.2 * cold);
       ctx.fillRect(d.x, d.y, d.w, 1);
       ctx.fillStyle = rgba("#ffffff", 0.5);
       ctx.fillRect(d.x + 2, d.y - 1, d.w - 4, 1);
+    }
+    // Long low dunes, the wind's work: blue shadow on the lee side, a lit edge on top.
+    const lake = hz + this.lakeH() + 3;
+    for (let row = 0; row < 9; row++) {
+      const base = lake + Math.round(Math.pow((row + 0.5) / 9, 1.25) * (sh - lake));
+      const amp = 1 + row * 0.5;
+      const depth = 2 + Math.round(row * 0.6);
+      for (let x = 0; x < SCENE_W; x++) {
+        const y = Math.round(base + amp * Math.sin(x / (14 + row * 3) + row * 1.7));
+        ctx.fillStyle = rgba("#ffffff", 0.75 - cold * 0.3);
+        ctx.fillRect(x, y, 1, 1);
+        for (let d = 1; d <= depth; d++) {
+          ctx.fillStyle = rgba(mix(DRIFT, "#8a90c8", 0.4), (0.3 - cold * 0.1) * (1 - d / (depth + 1)));
+          ctx.fillRect(x, y + d, 1, 1);
+        }
+      }
     }
     // The steppe under the snow: dry grass, poking through.
     for (const t of this.tufts) {
@@ -263,6 +340,10 @@ export class SteppeScene extends LongScene<SteppeId> {
       ctx.fillStyle = rgba("#dfe6f2", 0.28 * cold);
       ctx.fillRect(0, 0, SCENE_W, sh);
     }
+  }
+
+  private lakeH(): number {
+    return Math.max(4, Math.round((this.stripTop - this.hz) * 0.1));
   }
 
   /** Granite: rounded slabs stacked up by the weather. Lit pink on the sunset side, snow on every ledge. */
@@ -329,6 +410,7 @@ export class SteppeScene extends LongScene<SteppeId> {
     const cold = 1 - warm;
     this.pack.tame = clamp(Math.log2(1 + this.owned("eighth")) / 9, 0, 0.75);
 
+    this.drawStars(t, warm);
     this.drawAurora(t, warm);
     this.drawMoon(t);
     this.drawHerd(t, warm);
@@ -422,25 +504,51 @@ export class SteppeScene extends LongScene<SteppeId> {
     this.ctx.fillRect(Math.round(x + k * 4 + k * wind * 0.08), Math.round(y - k * 3), 2, 1);
   }
 
-  /** It comes out as the place fills up, and goes thin in the cold. */
+  private drawStars(t: number, warm: number): void {
+    const ctx = this.ctx;
+    for (const st of this.stars) {
+      if (!st.bright) continue;
+      const tw = Math.sin(t * 2.3 + st.phase);
+      if (tw < 0.6) continue;
+      ctx.fillStyle = rgba("#ffffff", (tw - 0.6) * 1.5 * warm);
+      ctx.fillRect(st.x - 1, st.y, 3, 1);
+      ctx.fillRect(st.x, st.y - 1, 1, 3);
+    }
+  }
+
+  /** Always there, faint at first; it fills the sky as the place fills up, and goes thin in the cold. In the lake too. */
   private drawAurora(t: number, warm: number): void {
     let rungs = 0;
     for (const id of IDS) if (this.owned(id) > 0) rungs++;
-    const strength = (rungs / IDS.length) * (0.35 + 0.65 * warm);
-    if (strength <= 0) return;
+    const strength = (0.4 + 0.6 * (rungs / IDS.length)) * (0.25 + 0.75 * warm);
     const ctx = this.ctx;
-    const top = Math.max(26, Math.round(this.sh * 0.09));
-    for (let x = 0; x < SCENE_W; x += 2) {
-      const y = Math.round(top + 10 + 7 * Math.sin(x / 31 + t * 0.07) + 3 * Math.sin(x / 13 - t * 0.11));
-      const h = Math.round(12 + 7 * Math.sin(x / 19 + t * 0.15));
-      const a = strength * (0.12 + 0.08 * Math.sin(x / 9 + t * 0.4));
-      if (a <= 0) continue;
-      ctx.fillStyle = rgba(AURORA_TOP, a * 0.6);
-      ctx.fillRect(x, y - h, 2, Math.round(h * 0.5));
-      ctx.fillStyle = rgba(AURORA, a);
-      ctx.fillRect(x, y - Math.round(h * 0.5), 2, Math.round(h * 0.5));
-      ctx.fillStyle = rgba(AURORA, a * 1.6);
-      ctx.fillRect(x, y, 2, 1);
+    const top = Math.max(18, Math.round(this.sh * 0.07));
+    const lakeTop = this.hz + 1;
+    const lakeH = this.lakeH();
+    for (let band = 0; band < 2; band++) {
+      const off = band * 2.1;
+      const lift = band * 12;
+      for (let x = 0; x < SCENE_W; x++) {
+        // The curtain's hem, folding slowly; rays up from it, brightest where the fold turns.
+        const hem = top + 22 + lift + 9 * Math.sin(x / 37 + t * 0.06 + off) + 4 * Math.sin(x / 14 - t * 0.13 + off);
+        const fold = 0.5 + 0.5 * Math.sin(x / 9 + t * 0.5 + off * 3);
+        const ray = 0.6 + 0.4 * Math.sin(x * 1.7 + t * 1.3 + off);
+        const a = strength * (band ? 0.6 : 1) * (0.16 + 0.22 * fold) * ray;
+        const h = Math.round(18 + 16 * fold + 6 * Math.sin(x / 21 + t * 0.2));
+        const y0 = Math.round(hem);
+        ctx.fillStyle = rgba(AURORA_TOP, a * 0.5);
+        ctx.fillRect(x, y0 - h, 1, Math.round(h * 0.45));
+        ctx.fillStyle = rgba(AURORA, a * 0.8);
+        ctx.fillRect(x, y0 - Math.round(h * 0.55), 1, Math.round(h * 0.55));
+        ctx.fillStyle = rgba("#c8ffe4", Math.min(1, a * 2.2));
+        ctx.fillRect(x, y0, 1, 1);
+        // Its reflection in the ice, broken up.
+        if (x > 66 && (x + band) % 2 === 0) {
+          const ry = lakeTop + Math.round((lakeH - 1) * (0.2 + 0.6 * fold));
+          ctx.fillStyle = rgba(AURORA, a * 0.9);
+          ctx.fillRect(x, ry, 1, 1);
+        }
+      }
     }
   }
 
