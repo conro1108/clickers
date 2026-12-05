@@ -80,6 +80,18 @@ body {
  *
  * The top inset is padding *inside* that box (border-box), so the HUD clears a
  * translucent status bar without making the shell taller than the screen. */
+/* Installed to the home screen, iOS 27 frosts the top of the page with a blur of its own that
+ * reaches about 25pt past the status bar, and nothing on the web turns it off. So the HUD, the
+ * splash and a full-height sheet start that much lower, and the frost lands on plain cream. */
+:root {
+  --edge: 0px;
+}
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  :root {
+    --edge: 24px;
+  }
+}
+
 #root {
   position: fixed;
   inset: 0;
@@ -188,7 +200,7 @@ input {
 .lobby {
   flex: 1;
   overflow-y: auto;
-  padding: 28px 22px calc(28px + env(safe-area-inset-bottom));
+  padding: calc(28px + var(--edge)) 22px calc(28px + env(safe-area-inset-bottom));
   background: var(--cream);
   display: flex;
   flex-direction: column;
@@ -250,7 +262,7 @@ input {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 6px 14px 7px;
+  padding: calc(6px + var(--edge)) 14px 7px;
   background: var(--cream);
   border-bottom: 3px solid var(--wood);
   z-index: 3;
@@ -893,7 +905,7 @@ input {
   justify-content: center;
   z-index: 10;
   animation: fade-in 0.15s ease;
-  padding-top: calc(env(safe-area-inset-top) + 10px);
+  padding-top: calc(env(safe-area-inset-top) + 10px + var(--edge));
 }
 @keyframes fade-in {
   from {
