@@ -169,11 +169,14 @@ export function momentGap(roll: number): Millis {
   return ms(60_000 + roll * 90_000);
 }
 
-/** Mostly a minute and a quarter of output, now and then four minutes, rarely twenty. Never less than a good flurry of taps. */
+/** What five minutes of tapping with four fingers twice a second would get you; a lucky one, three
+ * times that, a rare one, sixteen. Or that much of output, if it's more. */
+export const MOMENT_TAPS = 5 * 60 * 2 * 4;
+
 export function momentReward(f: SiteState, roll: number): { amount: Yield; tier: 0 | 1 | 2 } {
   const tier = roll < 0.06 ? 2 : roll < 0.3 ? 1 : 0;
   const seconds = [75, 240, 1200][tier]!;
-  const taps = [25, 80, 400][tier]!;
+  const taps = MOMENT_TAPS * [1, 3, 16][tier]!;
   return { amount: Y.max(Y.of(seconds * currentRate(f)), Y.mul(clickYield(f), taps)), tier };
 }
 
