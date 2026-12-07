@@ -174,7 +174,7 @@ export function momentGap(roll: number): Millis {
 export const MOMENT_TAPS = 5 * 60 * 2 * 4;
 
 export function momentReward(f: SiteState, roll: number): { amount: Yield; tier: 0 | 1 | 2 } {
-  const tier = roll < 0.06 ? 2 : roll < 0.3 ? 1 : 0;
+  const tier = roll < 0.01 ? 2 : roll < 0.08 ? 1 : 0;
   const seconds = [75, 240, 1200][tier]!;
   const taps = MOMENT_TAPS * [1, 3, 16][tier]!;
   return { amount: Y.max(Y.of(seconds * currentRate(f)), Y.mul(clickYield(f), taps)), tier };
