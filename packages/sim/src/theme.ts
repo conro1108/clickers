@@ -1,5 +1,5 @@
 // The seam between engine and game: "@clickers/theme" is aliased per app to its src/theme.ts
-// (vite.config.ts, tsconfig.json). See CLAUDE.md for how theming works.
+// (vite.config.ts, tsconfig.json). See AGENTS.md for how theming works.
 
 import { STRINGS } from "@clickers/theme";
 

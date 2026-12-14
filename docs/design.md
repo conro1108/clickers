@@ -81,7 +81,7 @@ STACK.md. A deliberate trade if ever taken, not something to stumble into.
 
 ## Per-game
 
-Only words and pixels differ (see CLAUDE.md). Theme choices worth knowing:
+Only words and pixels differ (see AGENTS.md). Theme choices worth knowing:
 
 - Potatoes: farm, soil, weather; the fold is inside the tuber. The hoard is
   drawn as denominations of ten.

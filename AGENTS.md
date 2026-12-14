@@ -1,4 +1,4 @@
-# CLAUDE.md
+# AGENTS.md
 
 Two clicker games that are one game underneath. `apps/potatoes` is Small
 Potatoes (a farm, then the potato's whole journey to the table and back); `apps/puppies` is Puppy Mill (a kennel, then the
