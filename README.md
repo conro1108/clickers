@@ -3,7 +3,7 @@
 Two clicker games, one engine: a potato farm and a puppy mill sharing the same
 simulation under different themes.
 
-- **Small Potatoes** — grow potatoes, then follow them all the way to dinner. Play: [clickers.connorrowe.dev](https://clickers.connorrowe.dev)
+- **Small Potatoes** — grow potatoes, then follow them all the way to dinner. Play: [potatoes.connorrowe.dev](https://potatoes.connorrowe.dev)
 - **Puppy Mill** — breed chihuahuas, then follow them out the back and all the way home. Play: [puppy-mill.connorrowe.dev](https://puppy-mill.connorrowe.dev)
 
 | Small Potatoes | Puppy Mill | While you were out |
